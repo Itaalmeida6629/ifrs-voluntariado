@@ -4,3 +4,4 @@ Thumbs.db
 dist/
 build/
 backend/docs/jsdoc/
+backend/generated/

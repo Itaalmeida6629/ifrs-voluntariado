@@ -2,6 +2,7 @@ const EventModel = require('../models/eventModel')
 const validateString = require('../utils/validateString')
 const validateId = require('../utils/validateId')
 const AppError = require('../utils/appError')
+const dataHora = require('../utils/dataHora')
 
 const statusPermitidos = ['agendado', 'finalizado']
 
@@ -18,15 +19,16 @@ function validarData(data, campo) {
     throw new AppError(`${campo} é obrigatória`)
   }
 
-  if (Number.isNaN(new Date(data).getTime())) {
+  const dataEvento = dataHora.converterDataHora(data)
+  if (!dataEvento) {
     throw new AppError(`${campo} inválida`)
   }
 
-  return data.trim()
+  return dataEvento
 }
 
 function validarPeriodo(dataInicio, dataFim) {
-  if (new Date(dataFim).getTime() <= new Date(dataInicio).getTime()) {
+  if (dataFim <= dataInicio) {
     throw new AppError('A data de término deve ser posterior à data de início')
   }
 }
@@ -177,19 +179,21 @@ class EventService {
     }
 
     if (data.data_inicio !== undefined) {
-      payload.data_inicio = validarData(data.data_inicio, 'A data de início')
+      payload.dataInicio = validarData(data.data_inicio, 'A data de início')
     }
 
     if (data.data_fim !== undefined) {
-      payload.data_fim = validarData(data.data_fim, 'A data de fim')
+      payload.dataFim = validarData(data.data_fim, 'A data de fim')
     }
 
-    if (data.data_inicio !== undefined || data.data_fim !== undefined) {
-      validarPeriodo(payload.data_inicio || event.data_inicio, payload.data_fim || event.data_fim)
+    if (payload.dataInicio || payload.dataFim) {
+      const dataInicio = payload.dataInicio ?? validarData(event.data_inicio, 'A data de início')
+      const dataFim = payload.dataFim ?? validarData(event.data_fim, 'A data de fim')
+      validarPeriodo(dataInicio, dataFim)
     }
 
     if (data.limite_voluntarios !== undefined) {
-      payload.limite_voluntarios = validarLimiteVoluntarios(data.limite_voluntarios)
+      payload.limiteVoluntarios = validarLimiteVoluntarios(data.limite_voluntarios)
     }
 
     if (data.status !== undefined) {

@@ -1,4 +1,22 @@
-const db = require('../config/database')
+const prisma = require('../config/prismaClient')
+const dataHora = require('../utils/dataHora')
+
+/**
+ * Mantém o formato da API para os eventos retornados pelo Prisma.
+ *
+ * @param {Object} evento - Evento retornado pelo Prisma.
+ * @returns {Object} Evento no formato da API.
+ */
+function formatarEvento(evento) {
+  const { dataInicio, dataFim, limiteVoluntarios, criadoEm, ...dados } = evento
+  return {
+    ...dados,
+    data_inicio: dataHora.formatarDataHora(dataInicio),
+    data_fim: dataHora.formatarDataHora(dataFim),
+    limite_voluntarios: limiteVoluntarios,
+    criado_em: dataHora.formatarDataHora(criadoEm),
+  }
+}
 
 /** Operações de persistência dos eventos no banco de dados. */
 class EventModel {
@@ -8,10 +26,8 @@ class EventModel {
    * @returns {Promise<Array<Object>>} Eventos cadastrados.
    */
   static async findAll() {
-    const [rows] = await db.query(
-      'SELECT id, titulo, descricao, local, data_inicio, data_fim, limite_voluntarios, status, criado_em FROM eventos'
-    )
-    return rows
+    const eventos = await prisma.evento.findMany()
+    return eventos.map(formatarEvento)
   }
 
   /**
@@ -21,11 +37,17 @@ class EventModel {
    * @returns {Promise<Object|undefined>} Evento encontrado ou undefined.
    */
   static async findById(id) {
-    const [rows] = await db.query(
-      'SELECT id, titulo, descricao, local, data_inicio, data_fim, limite_voluntarios, status, criado_em FROM eventos WHERE id = ?',
-      [id]
-    )
-    return rows[0]
+    const eventoId = Number(id)
+    if (!Number.isInteger(eventoId) || eventoId > 2_147_483_647) {
+      return undefined
+    }
+
+    const evento = await prisma.evento.findUnique({ where: { id: eventoId } })
+    if (!evento) {
+      return undefined
+    }
+
+    return formatarEvento(evento)
   }
 
   /**
@@ -36,11 +58,11 @@ class EventModel {
    */
   static async create(evento) {
     const { titulo, descricao, local, dataInicio, dataFim, limiteVoluntarios, status } = evento
-    const [result] = await db.query(
-      'INSERT INTO eventos (titulo, descricao, local, data_inicio, data_fim, limite_voluntarios, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [titulo, descricao, local, dataInicio, dataFim, limiteVoluntarios, status]
-    )
-    return result.insertId
+    const { id } = await prisma.evento.create({
+      data: { titulo, descricao, local, dataInicio, dataFim, limiteVoluntarios, status },
+      select: { id: true },
+    })
+    return id
   }
 
   /**
@@ -51,24 +73,28 @@ class EventModel {
    * @returns {Promise<boolean>} Indica se algum registro foi alterado.
    */
   static async update(id, data) {
-    const camposPermitidos = ['titulo', 'descricao', 'local', 'data_inicio', 'data_fim', 'limite_voluntarios', 'status']
-    const campos = []
-    const valores = []
+    const camposPermitidos = ['titulo', 'descricao', 'local', 'dataInicio', 'dataFim', 'limiteVoluntarios', 'status']
+    const campos = {}
 
     for (const campo of camposPermitidos) {
       if (data[campo] !== undefined) {
-        campos.push(`${campo} = ?`)
-        valores.push(data[campo])
+        campos[campo] = data[campo]
       }
     }
 
-    if (campos.length === 0) {
+    if (Object.keys(campos).length === 0) {
       return false
     }
 
-    valores.push(id)
-    const [result] = await db.query(`UPDATE eventos SET ${campos.join(', ')} WHERE id = ?`, valores)
-    return result.affectedRows > 0
+    try {
+      await prisma.evento.update({ where: { id: Number(id) }, data: campos, select: { id: true } })
+      return true
+    } catch (error) {
+      if (error.code === 'P2025') {
+        return false
+      }
+      throw error
+    }
   }
 
   /**
@@ -78,8 +104,15 @@ class EventModel {
    * @returns {Promise<boolean>} Indica se algum registro foi removido.
    */
   static async delete(id) {
-    const [result] = await db.query('DELETE FROM eventos WHERE id = ?', [id])
-    return result.affectedRows > 0
+    try {
+      await prisma.evento.delete({ where: { id: Number(id) }, select: { id: true } })
+      return true
+    } catch (error) {
+      if (error.code === 'P2025') {
+        return false
+      }
+      throw error
+    }
   }
 }
 

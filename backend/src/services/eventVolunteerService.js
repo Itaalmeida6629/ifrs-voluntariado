@@ -54,11 +54,12 @@ class EventVolunteerService {
     try {
       await EventVolunteerModel.create(eventoId, usuarioLogado.userId)
     } catch (error) {
-      if (error.code === 'ER_DUP_ENTRY') {
+      if (error.code === 'P2002') {
         throw new AppError('Usuário já está inscrito neste evento', 409)
       }
 
-      if (error.sqlState === '45000') {
+      const erroBanco = error.meta?.driverAdapterError?.cause
+      if (error.code === 'P2039' && erroBanco?.state === '45000') {
         throw new AppError('O limite de voluntários para este evento foi atingido', 409)
       }
 
@@ -115,12 +116,11 @@ class EventVolunteerService {
       throw new AppError('Usuário não encontrado', 404)
     }
 
-    const inscricao = await EventVolunteerModel.findByEventAndUser(eventoId, usuarioLogado.userId)
-    if (!inscricao) {
+    const inscricaoRemovida = await EventVolunteerModel.delete(eventoId, usuarioLogado.userId)
+    if (!inscricaoRemovida) {
       throw new AppError('Inscrição não encontrada', 404)
     }
 
-    await EventVolunteerModel.delete(eventoId, usuarioLogado.userId)
     return true
   }
 }

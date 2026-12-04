@@ -23,5 +23,11 @@ export default defineConfig([
       'prettier/prettier': ['error', {}, { usePrettierrc: true }],
     },
   },
+  {
+    files: ['tests/**/*.test.js'],
+    languageOptions: {
+      globals: globals.jest,
+    },
+  },
   prettier,
 ])

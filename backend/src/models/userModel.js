@@ -1,4 +1,13 @@
-const db = require('../config/database')
+const prisma = require('../config/prismaClient')
+
+const camposUsuario = {
+  id: true,
+  nome: true,
+  email: true,
+  telefone: true,
+  role: true,
+  criadoEm: true,
+}
 
 /** Operações de persistência dos usuários no banco de dados. */
 class UserModel {
@@ -8,8 +17,11 @@ class UserModel {
    * @returns {Promise<Array<Object>>} Usuários cadastrados.
    */
   static async findAll() {
-    const [rows] = await db.query('SELECT id, nome, email, telefone, role, criado_em FROM usuarios')
-    return rows
+    const usuarios = await prisma.usuario.findMany({ select: camposUsuario })
+    return usuarios.map(({ criadoEm, ...usuario }) => ({
+      ...usuario,
+      criado_em: criadoEm.toISOString().slice(0, 19).replace('T', ' '),
+    }))
   }
 
   /**
@@ -19,8 +31,18 @@ class UserModel {
    * @returns {Promise<Object|undefined>} Usuário encontrado ou undefined.
    */
   static async findById(id) {
-    const [rows] = await db.query('SELECT id, nome, email, telefone, role, criado_em FROM usuarios WHERE id = ?', [id])
-    return rows[0]
+    const usuarioId = Number(id)
+    if (!Number.isInteger(usuarioId) || usuarioId > 2_147_483_647) {
+      return undefined
+    }
+
+    const usuario = await prisma.usuario.findUnique({ where: { id: usuarioId }, select: camposUsuario })
+    if (!usuario) {
+      return undefined
+    }
+
+    const { criadoEm, ...dados } = usuario
+    return { ...dados, criado_em: criadoEm.toISOString().slice(0, 19).replace('T', ' ') }
   }
 
   /**
@@ -30,11 +52,13 @@ class UserModel {
    * @returns {Promise<Object|undefined>} Usuário encontrado ou undefined.
    */
   static async findByEmail(email) {
-    const [rows] = await db.query(
-      'SELECT id, nome, email, senha_hash, telefone, role, criado_em FROM usuarios WHERE email = ?',
-      [email]
-    )
-    return rows[0]
+    const usuario = await prisma.usuario.findUnique({ where: { email }, select: { ...camposUsuario, senhaHash: true } })
+    if (!usuario) {
+      return undefined
+    }
+
+    const { criadoEm, ...dados } = usuario
+    return { ...dados, criado_em: criadoEm.toISOString().slice(0, 19).replace('T', ' ') }
   }
 
   /**
@@ -45,11 +69,11 @@ class UserModel {
    */
   static async create(usuario) {
     const { nome, email, senhaHash, telefone, role } = usuario
-    const [result] = await db.query(
-      'INSERT INTO usuarios (nome, email, senha_hash, telefone, role) VALUES (?, ?, ?, ?, ?)',
-      [nome, email, senhaHash, telefone, role]
-    )
-    return result.insertId
+    const { id } = await prisma.usuario.create({
+      data: { nome, email, senhaHash, telefone, role },
+      select: { id: true },
+    })
+    return id
   }
 
   /**
@@ -60,24 +84,28 @@ class UserModel {
    * @returns {Promise<boolean>} Indica se algum registro foi alterado.
    */
   static async update(id, data) {
-    const camposPermitidos = ['nome', 'email', 'senha_hash', 'telefone', 'role']
-    const campos = []
-    const valores = []
+    const camposPermitidos = ['nome', 'email', 'senhaHash', 'telefone', 'role']
+    const campos = {}
 
     for (const campo of camposPermitidos) {
       if (data[campo] !== undefined) {
-        campos.push(`${campo} = ?`)
-        valores.push(data[campo])
+        campos[campo] = data[campo]
       }
     }
 
-    if (campos.length === 0) {
+    if (Object.keys(campos).length === 0) {
       return false
     }
 
-    valores.push(id)
-    const [result] = await db.query(`UPDATE usuarios SET ${campos.join(', ')} WHERE id = ?`, valores)
-    return result.affectedRows > 0
+    try {
+      await prisma.usuario.update({ where: { id: Number(id) }, data: campos, select: { id: true } })
+      return true
+    } catch (error) {
+      if (error.code === 'P2025') {
+        return false
+      }
+      throw error
+    }
   }
 
   /**
@@ -87,8 +115,15 @@ class UserModel {
    * @returns {Promise<boolean>} Indica se algum registro foi removido.
    */
   static async delete(id) {
-    const [result] = await db.query('DELETE FROM usuarios WHERE id = ?', [id])
-    return result.affectedRows > 0
+    try {
+      await prisma.usuario.delete({ where: { id: Number(id) }, select: { id: true } })
+      return true
+    } catch (error) {
+      if (error.code === 'P2025') {
+        return false
+      }
+      throw error
+    }
   }
 }
 

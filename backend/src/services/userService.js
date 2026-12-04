@@ -86,7 +86,7 @@ class UserService {
       throw new AppError('Email ou senha incorretos', 401)
     }
 
-    const senhaValida = await bcrypt.compare(data.senha, usuario.senha_hash)
+    const senhaValida = await bcrypt.compare(data.senha, usuario.senhaHash)
     if (!senhaValida) {
       throw new AppError('Email ou senha incorretos', 401)
     }
@@ -138,9 +138,7 @@ class UserService {
       throw new AppError('Usuário não encontrado', 404)
     }
 
-    const usuarioSemSenha = { ...user }
-    delete usuarioSemSenha.senha_hash
-    return usuarioSemSenha
+    return user
   }
 
   /**
@@ -158,7 +156,7 @@ class UserService {
     }
 
     const usuarioSemSenha = { ...user }
-    delete usuarioSemSenha.senha_hash
+    delete usuarioSemSenha.senhaHash
     return usuarioSemSenha
   }
 
@@ -245,7 +243,7 @@ class UserService {
 
     if (data.senha !== undefined) {
       validarSenha(data.senha)
-      payload.senha_hash = await bcrypt.hash(data.senha, 10)
+      payload.senhaHash = await bcrypt.hash(data.senha, 10)
     }
 
     if (data.telefone !== undefined) {

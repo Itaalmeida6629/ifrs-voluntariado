@@ -1,0 +1,61 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../generated/prisma"
+  moduleFormat           = "cjs"
+  generatedFileExtension = "cts"
+  importFileExtension    = "cts"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  admin
+  voluntario
+}
+
+enum StatusEvento {
+  agendado
+  finalizado
+}
+
+model Usuario {
+  id         Int                @id @default(autoincrement())
+  nome       String             @db.VarChar(100)
+  email      String             @unique @db.VarChar(100)
+  senhaHash  String             @map("senha_hash") @db.VarChar(255)
+  telefone   String?            @db.VarChar(20)
+  role       Role               @default(voluntario)
+  criadoEm   DateTime           @default(now()) @map("criado_em") @db.Timestamp(0)
+  inscricoes EventoVoluntario[]
+
+  @@map("usuarios")
+}
+
+model Evento {
+  id                Int                @id @default(autoincrement())
+  titulo            String             @db.VarChar(150)
+  descricao         String?            @db.VarChar(200)
+  local             String             @db.VarChar(100)
+  dataInicio        DateTime           @map("data_inicio") @db.DateTime(0)
+  dataFim           DateTime           @map("data_fim") @db.DateTime(0)
+  limiteVoluntarios Int                @default(20) @map("limite_voluntarios")
+  status            StatusEvento       @default(agendado)
+  criadoEm          DateTime           @default(now()) @map("criado_em") @db.Timestamp(0)
+  inscricoes        EventoVoluntario[]
+
+  @@unique([titulo, dataInicio], map: "uq_eventos_titulo_data_inicio")
+  @@map("eventos")
+}
+
+model EventoVoluntario {
+  eventoId   Int      @map("evento_id")
+  usuarioId  Int      @map("usuario_id")
+  inscritoEm DateTime @default(now()) @map("inscrito_em") @db.Timestamp(0)
+  evento     Evento   @relation(fields: [eventoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  usuario    Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([eventoId, usuarioId])
+  @@map("evento_voluntarios")
+}

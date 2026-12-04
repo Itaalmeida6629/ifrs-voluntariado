@@ -6,11 +6,13 @@ const userRoutes = require('./routes/userRoutes')
 const eventRoutes = require('./routes/eventRoutes')
 const eventVolunteerRoutes = require('./routes/eventVolunteerRoutes')
 const dashboardRoutes = require('./routes/dashboardRoutes')
+const requestLogger = require('./middlewares/requestLogger')
 const errorMiddleware = require('./middlewares/errorMiddleware')
 const specification = require('./config/swagger')
 
 const app = express()
 
+app.use(requestLogger)
 app.use(cors())
 app.use(helmet())
 app.use(express.json())

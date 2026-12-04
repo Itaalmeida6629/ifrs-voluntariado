@@ -1,5 +1,6 @@
 const bancoDados = require('./database')
 const bcrypt = require('bcryptjs')
+const logger = require('./logger')
 const validateEmail = require('../utils/validateEmail')
 const validateTelefone = require('../utils/validateTelefone')
 const normalizarTelefone = require('../utils/normalizarTelefone')
@@ -39,7 +40,7 @@ async function criarPrimeiroAdmin() {
 
   const { nome, email, senha, telefone } = configurarAdmin()
 
-  console.log('Nenhum administrador encontrado. Iniciando configuracao inicial...')
+  logger.info('Nenhum administrador encontrado. Iniciando configuração inicial.')
 
   const senhaHash = await bcrypt.hash(senha, 10)
 
@@ -51,8 +52,7 @@ async function criarPrimeiroAdmin() {
     'admin',
   ])
 
-  console.log('Primeiro administrador criado com sucesso.')
-  console.log(`Email: ${email}`)
+  logger.info('Primeiro administrador criado com sucesso')
   return true
 }
 

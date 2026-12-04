@@ -1,17 +1,26 @@
+const logger = require('../config/logger')
 const AppError = require('../utils/appError')
 
 // eslint-disable-next-line no-unused-vars
 function errorMiddleware(err, req, res, next) {
-  if (err instanceof AppError) {
-    return res.status(err.statusCode).json({
-      message: err.message,
-    })
-  }
+  const erroAplicacao = err instanceof AppError
+  const status = erroAplicacao ? err.statusCode : 500
 
-  console.error('Erro interno:', err)
+  logger.log({
+    level: status >= 500 ? 'error' : 'warn',
+    message: 'request:error',
+    requestId: req.requestId,
+    method: req.method,
+    url: req.path,
+    status,
+    name: err.name,
+    code: err.code,
+    reason: erroAplicacao ? err.message : undefined,
+    stack: status >= 500 ? err.stack?.match(/^ {4}at .+$/gm)?.join('\n') : undefined,
+  })
 
-  return res.status(500).json({
-    message: 'Erro interno do servidor',
+  return res.status(status).json({
+    message: erroAplicacao ? err.message : 'Erro interno do servidor',
   })
 }
 

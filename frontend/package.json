@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test:e2e": "node --env-file=../backend/.env tests/login.e2e.test.js",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",

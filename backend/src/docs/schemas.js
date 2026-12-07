@@ -14,6 +14,31 @@
  *         message:
  *           type: string
  *           example: Usuário não encontrado
+ *         requestId:
+ *           type: string
+ *           format: uuid
+ *           example: 6b6bf46d-b02a-4829-b986-eeaa72cfc56c
+ *     HealthResponse:
+ *       type: object
+ *       required: [status, uptime, memoryUsage, timestamp]
+ *       properties:
+ *         status:
+ *           type: string
+ *           example: ok
+ *         uptime:
+ *           type: number
+ *           format: double
+ *           description: Tempo de execução do processo em segundos
+ *         memoryUsage:
+ *           type: object
+ *           additionalProperties:
+ *             type: integer
+ *         timestamp:
+ *           type: string
+ *           format: date-time
+ *         requestId:
+ *           type: string
+ *           format: uuid
  *     LoginRequest:
  *       type: object
  *       required: [email, senha]

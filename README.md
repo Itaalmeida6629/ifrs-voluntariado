@@ -1,68 +1,57 @@
 # IFRS Voluntariado
 
-Sistema monolítico para gerenciamento de voluntários, eventos sociais e inscrições em eventos. O projeto utiliza Node.js, Express, MySQL e React, seguindo uma arquitetura em camadas no backend.
+Sistema monolítico para gerenciamento de voluntários, eventos sociais e inscrições. O backend utiliza Node.js, Express, Prisma e MySQL. O frontend utiliza React, Vite e React Router.
 
 ## Funcionalidades
 
-- Login de usuários com JWT.
-- Inicialização automática do primeiro administrador.
-- Cadastro público de voluntários.
-- Gerenciamento de voluntários por administradores.
-- Consulta e atualização do próprio perfil.
+- Autenticação e autorização com JWT.
+- Cadastro público e gerenciamento de voluntários.
+- Inicialização idempotente do administrador.
 - CRUD de eventos sociais.
-- Inscrição e cancelamento de inscrições em eventos.
-- Visualização de inscritos por administradores.
-- Controle do limite de voluntários por evento.
-- Tratamento centralizado de erros.
-- Documentação interativa com Swagger UI.
-
-## Tecnologias
-
-- Node.js
-- Express
-- MySQL
-- mysql2
-- bcryptjs
-- jsonwebtoken
-- dotenv
-- cors
-- helmet
-- swagger-jsdoc
-- swagger-ui-express
-- React
-- React Router
-- Axios
-- ESLint
-- Prettier
-- REST Client
+- Inscrição, listagem e cancelamento de inscrições.
+- Controle de eventos finalizados e limite de voluntários.
+- Persistência com Prisma, migrations e seed idempotente.
+- Logs estruturados com Winston e `requestId`.
+- Health check em `/health`.
+- Execução gerenciada com PM2.
+- Testes unitários, testes de integração e teste E2E de login.
+- Swagger/OpenAPI e JSDoc.
 
 ## Estrutura
 
 ```text
 backend/
+  prisma/
+    migrations/     Migrations e regras de banco
+    schema.prisma   Modelos Prisma do domínio
+    seed.cjs        Seed idempotente
   src/
-    config/          Configuração do banco e inicialização do admin
-    controllers/     Entrada e resposta das requisições
-    middlewares/     Autenticação, autorização e erros
-    models/          Operações no MySQL
-    routes/          Endpoints da API
-    services/        Regras de negócio
-    utils/           Validações e utilitários
-  tests/             Requisições REST Client
+    config/         Prisma, logger, Swagger e administrador inicial
+    controllers/    Entrada e resposta das requisições
+    middlewares/    Autenticação, logs e erros
+    models/         Persistência com Prisma
+    routes/         Endpoints REST
+    services/       Regras de negócio
+    utils/          Validações e utilitários
+  tests/
+    unit/           Testes unitários
+    integration/    Testes Jest + Supertest
+    *.rest          Requisições REST Client
+  ecosystem.config.js
 frontend/
-  src/
-    api/             Cliente Axios
-    components/      Componentes reutilizáveis
-    contexts/        Estado da autenticação
-    pages/            Telas da aplicação
-    styles/           Estilos globais
+  src/              Aplicação React
+  tests/            Testes E2E com Selenium
 database/
-  schema.sql          Banco, tabelas, triggers e dados fictícios
+  schema.sql        Script MySQL com estrutura e dados fictícios
 ```
 
-## Configuração
+## Requisitos
 
-### Backend
+- Node.js 24 ou superior.
+- MySQL 8 ou MariaDB compatível.
+- Chrome e ChromeDriver para o teste E2E.
+
+## Configuração do backend
 
 Na pasta `backend`, instale as dependências:
 
@@ -70,30 +59,35 @@ Na pasta `backend`, instale as dependências:
 npm install
 ```
 
-Crie o arquivo `backend/.env` a partir do `.env.example`:
+Crie `backend/.env` a partir de `backend/.env.example` e informe os dados locais:
 
 ```env
 PORT=3000
-DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=sua_senha
-DB_DATABASE=voluntariados_db
+HOST=0.0.0.0
+NODE_ENV=development
+LOG_LEVEL=info
+DATABASE_URL=mysql://root:sua_senha@localhost:3306/voluntariados_db
 JWT_SECRET=sua_chave_secreta
 ADMIN_NAME=Administrador Inicial
 ADMIN_EMAIL=admin@ifrs.edu.br
 ADMIN_PASSWORD=uma_senha_com_no_minimo_6_caracteres
 ADMIN_PHONE=54999999999
+SEED_DEFAULT_PASSWORD=123456
 ```
 
-Crie o banco executando o script `database/schema.sql` no MySQL.
-
-Inicie a API:
+Gere o Prisma Client e aplique as migrations:
 
 ```bash
-npm run dev
+npm run prisma:generate
+npx prisma migrate deploy --config prisma7.config.ts
+npx prisma db seed
 ```
 
-### Frontend
+O seed pode ser executado novamente sem duplicar administrador, usuários, eventos ou inscrições.
+
+Para um banco novo usando o script SQL entregue na prova, execute `database/schema.sql` antes de utilizar o banco. Não aplique o script SQL e as migrations no mesmo banco sem conferir o histórico de migrations.
+
+## Configuração do frontend
 
 Na pasta `frontend`, instale as dependências:
 
@@ -101,109 +95,136 @@ Na pasta `frontend`, instale as dependências:
 npm install
 ```
 
-Configure o arquivo `frontend/.env`:
+Crie `frontend/.env` a partir de `frontend/.env.example`:
 
 ```env
 VITE_API_URL=http://localhost:3000
 ```
 
-Inicie o frontend:
+## Execução local
+
+Backend:
 
 ```bash
+cd backend
 npm run dev
 ```
 
-A aplicação ficará disponível em `http://localhost:5173`.
-
-## Scripts
-
-### Backend
+Frontend, em outro terminal:
 
 ```bash
+cd frontend
 npm run dev
-npm start
-npm run lint
-npm run format
-npm run format:check
-npm run docs
 ```
 
-### Frontend
+A aplicação ficará disponível em `http://localhost:5173` e a API em `http://localhost:3000`.
+
+## Monitoramento
+
+Health check:
+
+```text
+GET http://localhost:3000/health
+```
+
+O endpoint retorna status, uptime, uso de memória, timestamp e `requestId`.
+
+PM2:
 
 ```bash
-npm run dev
-npm run build
-npm run lint
-npm run format
-npm run format:check
+cd backend
+npx pm2 start ecosystem.config.js --env development
+npx pm2 logs ifrs-voluntariado-api
+npx pm2 monit
+npx pm2 stop ifrs-voluntariado-api
 ```
+
+Os logs estruturados são gravados em `backend/logs/app.log`. Os arquivos de saída e erro do PM2 ficam em `backend/logs/out.log` e `backend/logs/err.log`.
+
+## Testes
+
+### Testes unitários
+
+Executam os services com mocks, sem banco real:
+
+```bash
+cd backend
+npm test
+```
+
+### Testes de integração
+
+Crie `backend/.env.test` a partir de `backend/.env.test.example`. O banco precisa ter nome terminado em `_test`.
+
+```env
+DATABASE_URL=mysql://root:sua_senha@localhost:3306/voluntariados_test
+TEST_DATABASE_URL=mysql://root:sua_senha@localhost:3306/voluntariados_test
+JWT_SECRET=chave-exclusiva-para-testes
+```
+
+Aplique as migrations no banco de teste e execute:
+
+```bash
+npx prisma migrate deploy --config prisma7.config.ts
+npm run test:integration
+```
+
+### Teste E2E com Selenium
+
+Inicie o backend e o frontend em terminais separados. Depois execute:
+
+```bash
+cd frontend
+npm run test:e2e
+```
+
+O teste valida login com campos vazios e login válido até o dashboard.
 
 ## Documentação da API
 
-Com o backend em execução, acesse:
+Com o backend em execução:
 
 - Swagger UI: `http://localhost:3000/api-docs`
-- Documento OpenAPI: `http://localhost:3000/openapi.json`
-- Documentação interna JSDoc: gerada em `backend/docs/jsdoc` com `npm run docs`.
+- OpenAPI JSON: `http://localhost:3000/openapi.json`
+- Health check: `http://localhost:3000/health`
+- JSDoc interno: `npm run docs` dentro de `backend`
 
-## Endpoints
-
-### Autenticação e dashboard
-
-| Método | Rota | Acesso | Descrição |
-| --- | --- | --- | --- |
-| POST | `/auth/login` | Público | Autentica um usuário e retorna um JWT |
-| GET | `/dashboard` | Autenticado | Retorna informações do usuário autenticado |
-
-### Voluntários e usuários
+## Endpoints principais
 
 | Método | Rota | Acesso | Descrição |
 | --- | --- | --- | --- |
-| POST | `/volunteers` | Público | Cadastra um voluntário |
-| GET | `/users` | Admin | Lista os usuários do sistema |
-| GET | `/users/:id` | Admin ou próprio usuário | Busca um usuário |
-| PUT | `/users/:id` | Admin ou próprio usuário | Atualiza um usuário |
-| DELETE | `/users/:id` | Admin | Remove um usuário |
-
-### Eventos
-
-| Método | Rota | Acesso | Descrição |
-| --- | --- | --- | --- |
-| GET | `/events` | Público | Lista os eventos |
-| GET | `/events/:id` | Público | Busca um evento |
-| POST | `/events` | Admin | Cadastra um evento |
-| PUT | `/events/:id` | Admin | Atualiza um evento |
-| DELETE | `/events/:id` | Admin | Remove um evento |
-
-### Inscrições
-
-| Método | Rota | Acesso | Descrição |
-| --- | --- | --- | --- |
-| POST | `/events/:eventoId/volunteers` | Voluntário | Realiza uma inscrição |
-| GET | `/events/:eventoId/volunteers` | Admin | Lista os inscritos de um evento |
-| DELETE | `/events/:eventoId/volunteers/me` | Voluntário autenticado | Cancela a própria inscrição |
+| GET | `/health` | Público | Verifica a saúde básica da API |
+| POST | `/auth/login` | Público | Autentica usuário e retorna JWT |
+| GET | `/dashboard` | Autenticado | Consulta o usuário autenticado |
+| POST | `/volunteers` | Público | Cadastra voluntário |
+| GET | `/users` | Admin | Lista usuários |
+| GET | `/users/:id` | Admin ou próprio usuário | Consulta usuário |
+| PUT | `/users/:id` | Admin ou próprio usuário | Atualiza usuário |
+| DELETE | `/users/:id` | Admin | Remove usuário |
+| GET | `/events` | Público | Lista eventos |
+| GET | `/events/:id` | Público | Consulta evento |
+| POST | `/events` | Admin | Cria evento |
+| PUT | `/events/:id` | Admin | Atualiza evento |
+| DELETE | `/events/:id` | Admin | Remove evento |
+| POST | `/events/:eventoId/volunteers` | Voluntário | Realiza inscrição |
+| GET | `/events/:eventoId/volunteers` | Admin | Lista inscritos |
+| DELETE | `/events/:eventoId/volunteers/me` | Voluntário | Cancela própria inscrição |
 
 ## Regras de negócio
 
-- O cadastro público cria usuários com role `voluntario`.
-- O administrador inicial é criado com os dados do `.env` quando não existe outro admin.
-- Senhas são armazenadas com bcrypt.
-- Senhas nunca são retornadas nas respostas da API.
-- O JWT expira em uma hora e contém `userId`, `email` e `role`.
-- Usuários comuns podem visualizar e atualizar apenas o próprio perfil.
-- Apenas admins podem criar, alterar e remover eventos.
-- Eventos aceitam os status `agendado` e `finalizado`.
-- Eventos finalizados não aceitam novas inscrições.
+- Senhas são armazenadas com bcrypt e nunca retornadas.
+- JWT contém `userId`, `email` e `role`, com expiração de uma hora.
+- Apenas administradores gerenciam eventos e listam inscritos.
+- Usuários comuns acessam apenas o próprio perfil.
+- Eventos finalizados não aceitam inscrições.
 - Um voluntário não pode se inscrever duas vezes no mesmo evento.
 - O limite de voluntários é protegido pelo service e pelo trigger do banco.
-- O período do evento deve possuir data final posterior à data inicial.
+- A data final do evento deve ser posterior à data inicial.
 
-## Testes REST Client
+## REST Client
 
-Os exemplos de requisições estão em:
+As requisições manuais estão em:
 
 - `backend/tests/user.tests.rest`
 - `backend/tests/event.tests.rest`
 - `backend/tests/event_volunteer.tests.rest`
-
-Execute primeiro os logins nos arquivos para preencher os tokens utilizados nas requisições protegidas.

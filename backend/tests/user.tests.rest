@@ -146,3 +146,7 @@ Authorization: Bearer {{tokenAdmin}}
 ### Excluir usuario - apenas admin
 DELETE {{baseUrl}}/users/{{usuarioId}}
 Authorization: Bearer {{tokenAdmin}}
+
+
+### Verificar estado
+GET {{baseUrl}}/health

@@ -1,5 +1,9 @@
 const path = require('node:path')
+const fs = require('node:fs')
 const winston = require('winston')
+
+const diretorioLogs = path.resolve(__dirname, '../../logs')
+fs.mkdirSync(diretorioLogs, { recursive: true })
 
 const formatoDesenvolvimento = winston.format.combine(
   winston.format.colorize(),
@@ -17,7 +21,7 @@ const logger = winston.createLogger({
       format: process.env.NODE_ENV === 'development' ? formatoDesenvolvimento : winston.format.json(),
     }),
     new winston.transports.File({
-      filename: path.resolve(__dirname, '../../logs/app.log'),
+      filename: path.join(diretorioLogs, 'app.log'),
       format: winston.format.json(),
       maxsize: 5 * 1024 * 1024,
       maxFiles: 3,

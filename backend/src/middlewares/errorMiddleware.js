@@ -21,6 +21,7 @@ function errorMiddleware(err, req, res, next) {
 
   return res.status(status).json({
     message: erroAplicacao ? err.message : 'Erro interno do servidor',
+    requestId: req.requestId,
   })
 }
 

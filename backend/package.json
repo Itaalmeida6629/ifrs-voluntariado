@@ -5,13 +5,15 @@
   "scripts": {
     "test": "jest tests/unit",
     "test:integration": "jest --runInBand tests/integration",
+    "prisma:generate": "prisma generate --config prisma7.config.ts",
     "start": "node server.js",
     "dev": "nodemon server.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "docs": "jsdoc -c jsdoc.json"
+    "docs": "jsdoc -c jsdoc.json",
+    "postinstall": "npm run prisma:generate"
   },
   "keywords": [],
   "author": "",
@@ -26,7 +28,6 @@
     "express": "^5.3.0",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
-    "mysql2": "^3.24.5",
     "swagger-jsdoc": "^6.3.0",
     "swagger-ui-express": "^5.0.1",
     "uuid": "^8.3.2",
@@ -42,6 +43,7 @@
     "jest": "30.5.2",
     "jsdoc": "^4.0.5",
     "nodemon": "^3.1.14",
+    "pm2": "^7.1.4",
     "prettier": "^3.9.10",
     "prisma": "7.10.1",
     "supertest": "7.3.2"

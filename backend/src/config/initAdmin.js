@@ -1,4 +1,4 @@
-const bancoDados = require('./database')
+const prisma = require('./prismaClient')
 const bcrypt = require('bcryptjs')
 const logger = require('./logger')
 const validateEmail = require('../utils/validateEmail')
@@ -32,9 +32,12 @@ function configurarAdmin() {
 }
 
 async function criarPrimeiroAdmin() {
-  const [administradores] = await bancoDados.query("SELECT id FROM usuarios WHERE role = 'admin' LIMIT 1")
+  const administrador = await prisma.usuario.findFirst({
+    where: { role: 'admin' },
+    select: { id: true },
+  })
 
-  if (administradores.length > 0) {
+  if (administrador) {
     return false
   }
 
@@ -44,13 +47,15 @@ async function criarPrimeiroAdmin() {
 
   const senhaHash = await bcrypt.hash(senha, 10)
 
-  await bancoDados.query('INSERT INTO usuarios (nome, email, senha_hash, telefone, role) VALUES (?, ?, ?, ?, ?)', [
-    nome,
-    email,
-    senhaHash,
-    telefone,
-    'admin',
-  ])
+  await prisma.usuario.create({
+    data: {
+      nome,
+      email,
+      senhaHash,
+      telefone,
+      role: 'admin',
+    },
+  })
 
   logger.info('Primeiro administrador criado com sucesso')
   return true

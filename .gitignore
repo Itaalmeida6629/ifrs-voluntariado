@@ -6,3 +6,4 @@ build/
 backend/docs/jsdoc/
 backend/generated/
 backend/logs/
+backend/.env.test
